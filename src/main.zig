@@ -1,9 +1,6 @@
 const rl = @import("raylib");
 const math = @import("std").math;
 
-const screen_width = 800;
-const screen_height = 600;
-
 const Shield = struct {
     body: rl.Rectangle = .{
         .x = 0,
@@ -12,29 +9,24 @@ const Shield = struct {
         .height = 60,
     },
     health: u8 = 10,
-
-    pub const count = 4;
-
-    pub const offset_x = 150;
-    pub const spacing_x = 150;
 };
 
-const Enemy = struct {
-    body: rl.Rectangle = .{
-        .x = 0,
-        .y = 0,
-        .width = 40,
-        .height = 30,
-    },
+const screen_width = 800;
+const screen_height = 600;
 
-    pub const count_x = 11;
-    pub const count_y = 5;
+const shield_count = 4;
+const shield_offset_x = 150;
+const shield_spacing_x = 150;
 
-    pub const offset_x = 100;
-    pub const offset_y = 50;
-    pub const spacing_x = 60;
-    pub const spacing_y = 40;
-};
+const enemy_count_x = 11;
+const enemy_count_y = 5;
+const enemy_offset_x = 100;
+const enemy_offset_y = 50;
+const enemy_spacing_x = 60;
+const enemy_spacing_y = 40;
+const enemy_move_delay = 5;
+const enemy_shoot_delay = 2;
+const enemy_shoot_chance = 10;
 
 pub fn main() void {
     rl.setTraceLogLevel(rl.TraceLogLevel.err);
@@ -47,42 +39,65 @@ pub fn main() void {
     rl.setTargetFPS(500);
 
     var player: rl.Rectangle = .{
-        .x = 0,
+        .x = undefined,
         .y = screen_height - 60,
         .width = 50,
         .height = 30,
     };
 
+    var shield_buf = [_]Shield{.{}} ** shield_count;
+    var shields: []Shield = &shield_buf;
+
+    var enemy_buf = [_]rl.Rectangle{.{
+        .x = undefined,
+        .y = undefined,
+        .width = 40,
+        .height = 30,
+    }} ** (enemy_count_x * enemy_count_y);
+    var enemies: []rl.Rectangle = &enemy_buf;
+
     var player_bullet_buf = [_]rl.Rectangle{.{
-        .x = 0,
-        .y = 0,
+        .x = undefined,
+        .y = undefined,
         .width = 4,
         .height = 10,
     }} ** 10;
 
     var player_bullets: []rl.Rectangle = &player_bullet_buf;
-    player_bullets.len = 0;
 
-    var shield_buf = [_]Shield{.{}} ** Shield.count;
-    var shields: []Shield = &shield_buf;
+    var enemy_bullet_buf = [_]rl.Rectangle{.{
+        .x = undefined,
+        .y = undefined,
+        .width = 4,
+        .height = 10,
+    }} ** 20;
 
-    var enemy_buf = [_]Enemy{.{}} ** (Enemy.count_x * Enemy.count_y);
-    const enemies: []Enemy = &enemy_buf;
+    var enemy_bullets: []rl.Rectangle = &enemy_bullet_buf;
+
+	var enemy_shoot_timer: f32 = undefined;
 
     player.x = screen_width / 2 - player.width / 2;
 
     for (shields, 0..) |*shield, idx| {
-        shield.body.x = @floatFromInt(Shield.offset_x + (idx * Shield.spacing_x));
+        shield.body.x = @floatFromInt(shield_offset_x + (idx * shield_spacing_x));
     }
 
-    for (0..Enemy.count_y) |y| {
-        for (0..Enemy.count_x) |x| {
-            const enemy = &enemies[(y * Enemy.count_x) + x];
+    for (0..enemy_count_y) |y| {
+        for (0..enemy_count_x) |x| {
+            const enemy = &enemies[(y * enemy_count_x) + x];
 
-            enemy.body.x = @floatFromInt(Enemy.offset_x + (x * Enemy.spacing_x));
-            enemy.body.y = @floatFromInt(Enemy.offset_y + (y * Enemy.spacing_y));
+            enemy.x = @floatFromInt(enemy_offset_x + (x * enemy_spacing_x));
+            enemy.y = @floatFromInt(enemy_offset_y + (y * enemy_spacing_y));
         }
     }
+
+    shields.len = shield_buf.len;
+    enemies.len = enemy_buf.len;
+
+    player_bullets.len = 0;
+    enemy_bullets.len = 0;
+
+	enemy_shoot_timer = 0;
 
     while (!rl.windowShouldClose()) {
         const dt = rl.getFrameTime();
@@ -108,34 +123,92 @@ pub fn main() void {
 
             bullet.x = player.x + (player.width / 2 - bullet.width / 2);
             bullet.y = player.y;
-		}
+        }
 
         var idx: u8 = 0;
         while (idx < player_bullets.len) : (idx +%= 1) {
             const bullet = &player_bullets[idx];
 
-            bullet.y -= 750 * dt;
+            bullet.y -= 500 * dt;
 
             if (bullet.y > shield_buf[0].body.y) {
-				var idx2: u8 = 0;
-                while (idx2 < shields.len) : (idx2 +%= 1) { 
-					const shield = &shields[idx2];
+                var idx2: u8 = 0;
+                while (idx2 < shields.len) : (idx2 +%= 1) {
+                    const shield = &shields[idx2];
 
                     if (!rl.checkCollisionRecs(bullet.*, shield.body)) continue;
-
-					shield.health -= 1;
 
                     sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
                     idx -%= 1;
 
-					if (shield.health == 0) {
-						sliceRemoveSB(Shield, &shields, idx2);
-						idx2 -%= 1;
-					}
+                    shield.health -= 1;
+
+                    if (shield.health == 0) {
+                        sliceRemoveSB(Shield, &shields, idx2);
+                        idx2 -%= 1;
+                    }
                 }
             } else if (bullet.y < 0) {
-				sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
-				idx -%= 1;
+                sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
+                idx -%= 1;
+            } else {
+                var idx2: u8 = 0;
+                while (idx2 < enemies.len) : (idx2 +%= 1) {
+                    const enemy = &enemies[idx2];
+
+                    if (rl.checkCollisionRecs(bullet.*, enemy.*)) {
+                        sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
+                        idx -%= 1;
+
+                        sliceRemoveSB(rl.Rectangle, &enemies, idx2);
+                        idx2 -%= 1;
+                    }
+                }
+            }
+        }
+
+		enemy_shoot_timer += dt;
+		if (enemy_bullets.len < enemy_bullet_buf.len and enemy_shoot_timer >= enemy_shoot_delay) {
+			enemy_shoot_timer = 0;
+
+			for (enemies) |enemy| {
+				if (enemy_bullets.len < enemy_bullet_buf.len and rl.getRandomValue(0, 100) < enemy_shoot_chance) {
+					enemy_bullets.len += 1;
+
+					const bullet = &enemy_bullets[enemy_bullets.len - 1];
+
+					bullet.x = enemy.x + (enemy.width / 2 - enemy.width / 2);
+					bullet.y = enemy.y + enemy.height;
+				}
+			}
+		}
+
+        idx = 0;
+        while (idx < enemy_bullets.len) : (idx +%= 1) {
+            const bullet = &enemy_bullets[idx];
+
+            bullet.y += 500 * dt;
+
+            if (bullet.y > shield_buf[0].body.y) {
+                var idx2: u8 = 0;
+                while (idx2 < shields.len) : (idx2 +%= 1) {
+                    const shield = &shields[idx2];
+
+                    if (!rl.checkCollisionRecs(bullet.*, shield.body)) continue;
+
+                    sliceRemoveSB(rl.Rectangle, &enemy_bullets, idx);
+                    idx -%= 1;
+
+                    shield.health -= 1;
+
+                    if (shield.health == 0) {
+                        sliceRemoveSB(Shield, &shields, idx2);
+                        idx2 -%= 1;
+                    }
+                }
+			} else if (bullet.y > screen_height) {
+                sliceRemoveSB(rl.Rectangle, &enemy_bullets, idx);
+                idx -%= 1;
 			}
         }
 
@@ -147,8 +220,12 @@ pub fn main() void {
                 rl.drawRectangleRec(bullet, rl.Color.red);
             }
 
+            for (enemy_bullets) |bullet| {
+                rl.drawRectangleRec(bullet, rl.Color.yellow);
+            }
+
             for (enemies) |enemy| {
-                rl.drawRectangleRec(enemy.body, rl.Color.green);
+                rl.drawRectangleRec(enemy, rl.Color.green);
             }
 
             for (shields) |shield| {
