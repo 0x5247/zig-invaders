@@ -1,9 +1,11 @@
 const rl = @import("raylib");
 const math = @import("std").math;
 
+const log = @import("std").log;
+
 const Shield = struct {
     body: rl.Rectangle = .{
-        .x = 0,
+        .x = undefined,
         .y = 450,
         .width = 80,
         .height = 60,
@@ -24,9 +26,9 @@ const enemy_offset_x = 100;
 const enemy_offset_y = 50;
 const enemy_spacing_x = 60;
 const enemy_spacing_y = 40;
-const enemy_move_delay = 5;
+const enemy_move_delay = 2;
 const enemy_shoot_delay = 2;
-const enemy_shoot_chance = 10;
+const enemy_shoot_chance = 20;
 
 pub fn main() void {
     rl.setTraceLogLevel(rl.TraceLogLevel.err);
@@ -75,6 +77,8 @@ pub fn main() void {
     var enemy_bullets: []rl.Rectangle = &enemy_bullet_buf;
 
 	var enemy_shoot_timer: f32 = undefined;
+	var enemy_move_timer: f32 = undefined;
+	var enemy_move_dir: f32 = undefined;
 
     player.x = screen_width / 2 - player.width / 2;
 
@@ -98,6 +102,8 @@ pub fn main() void {
     enemy_bullets.len = 0;
 
 	enemy_shoot_timer = 0;
+	enemy_move_timer = 0;
+	enemy_move_dir = 1;
 
     while (!rl.windowShouldClose()) {
         const dt = rl.getFrameTime();
@@ -116,7 +122,7 @@ pub fn main() void {
 
         player.x = math.clamp(player.x, 0, screen_width - player.width);
 
-        if (rl.isKeyPressed(rl.KeyboardKey.space) and player_bullets.len < player_bullet_buf.len) {
+        if (player_bullets.len < player_bullet_buf.len and rl.isKeyPressed(rl.KeyboardKey.space)) {
             player_bullets.len += 1;
 
             const bullet = &player_bullets[player_bullets.len - 1];
@@ -125,43 +131,43 @@ pub fn main() void {
             bullet.y = player.y;
         }
 
-        var idx: u8 = 0;
-        while (idx < player_bullets.len) : (idx +%= 1) {
-            const bullet = &player_bullets[idx];
+        var i: u8 = 0;
+        while (i < player_bullets.len) : (i +%= 1) {
+            const bullet = &player_bullets[i];
 
             bullet.y -= 500 * dt;
 
             if (bullet.y > shield_buf[0].body.y) {
-                var idx2: u8 = 0;
-                while (idx2 < shields.len) : (idx2 +%= 1) {
-                    const shield = &shields[idx2];
+                var j: u8 = 0;
+                while (j < shields.len) : (j +%= 1) {
+                    const shield = &shields[j];
 
                     if (!rl.checkCollisionRecs(bullet.*, shield.body)) continue;
 
-                    sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
-                    idx -%= 1;
+                    sliceRemoveSB(rl.Rectangle, &player_bullets, i);
+                    i -%= 1;
 
                     shield.health -= 1;
 
                     if (shield.health == 0) {
-                        sliceRemoveSB(Shield, &shields, idx2);
-                        idx2 -%= 1;
+                        sliceRemoveSB(Shield, &shields, j);
+                        j -%= 1;
                     }
                 }
             } else if (bullet.y < 0) {
-                sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
-                idx -%= 1;
+                sliceRemoveSB(rl.Rectangle, &player_bullets, i);
+                i -%= 1;
             } else {
-                var idx2: u8 = 0;
-                while (idx2 < enemies.len) : (idx2 +%= 1) {
-                    const enemy = &enemies[idx2];
+                var j: u8 = 0;
+                while (j < enemies.len) : (j +%= 1) {
+                    const enemy = &enemies[j];
 
                     if (rl.checkCollisionRecs(bullet.*, enemy.*)) {
-                        sliceRemoveSB(rl.Rectangle, &player_bullets, idx);
-                        idx -%= 1;
+                        sliceRemoveSB(rl.Rectangle, &player_bullets, i);
+                        i -%= 1;
 
-                        sliceRemoveSB(rl.Rectangle, &enemies, idx2);
-                        idx2 -%= 1;
+                        sliceRemoveSB(rl.Rectangle, &enemies, j);
+                        j -%= 1;
                     }
                 }
             }
@@ -183,34 +189,60 @@ pub fn main() void {
 			}
 		}
 
-        idx = 0;
-        while (idx < enemy_bullets.len) : (idx +%= 1) {
-            const bullet = &enemy_bullets[idx];
+        i = 0;
+        while (i < enemy_bullets.len) : (i +%= 1) {
+            const bullet = &enemy_bullets[i];
 
             bullet.y += 500 * dt;
 
-            if (bullet.y > shield_buf[0].body.y) {
-                var idx2: u8 = 0;
-                while (idx2 < shields.len) : (idx2 +%= 1) {
-                    const shield = &shields[idx2];
+			if (bullet.y > screen_height) {
+                sliceRemoveSB(rl.Rectangle, &enemy_bullets, i);
+                i -%= 1;
+			} else if (bullet.y > shield_buf[0].body.y) {
+                var j: u8 = 0;
+                while (j < shields.len) : (j +%= 1) {
+                    const shield = &shields[j];
 
                     if (!rl.checkCollisionRecs(bullet.*, shield.body)) continue;
 
-                    sliceRemoveSB(rl.Rectangle, &enemy_bullets, idx);
-                    idx -%= 1;
+                    sliceRemoveSB(rl.Rectangle, &enemy_bullets, i);
+                    i -%= 1;
 
                     shield.health -= 1;
 
                     if (shield.health == 0) {
-                        sliceRemoveSB(Shield, &shields, idx2);
-                        idx2 -%= 1;
+                        sliceRemoveSB(Shield, &shields, j);
+                        j -%= 1;
                     }
                 }
-			} else if (bullet.y > screen_height) {
-                sliceRemoveSB(rl.Rectangle, &enemy_bullets, idx);
-                idx -%= 1;
 			}
         }
+
+		enemy_move_timer += dt;
+		if (enemy_move_timer >= enemy_move_delay) {
+			enemy_move_timer = 0;
+
+			var hit_edge = false;
+			for (enemies) |enemy| {
+				const next_x = enemy.x + (5 * enemy_move_dir);
+
+				if (next_x < 0 or next_x + enemy.width > screen_width) {
+					hit_edge = true;
+					break;
+				}
+			}
+
+			if (!hit_edge) {
+				for (enemies) |*enemy| {
+					enemy.x += 5 * enemy_move_dir;
+				}
+			} else {
+				enemy_move_dir *= -1;
+				for (enemies) |*enemy| {
+					enemy.y += 20;
+				}
+			}
+		}
 
         rl.beginDrawing();
         {
@@ -244,7 +276,7 @@ pub fn main() void {
 }
 
 fn sliceRemoveSB(comptime T: type, sl: *[]T, idx: usize) void {
-    if (idx >= sl.len) @panic("go use rust");
+    if (idx >= sl.len) @panic("go use rust instead");
 
     sl.*[idx] = sl.*[sl.len - 1];
 
