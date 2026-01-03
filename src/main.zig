@@ -81,45 +81,45 @@ pub fn main() void {
 
     var score: u16 = undefined;
 
-	state = .menu;
+    state = .menu;
 
     while (!rl.windowShouldClose()) {
         switch (state) {
-			.menu => if (rl.isKeyPressed(rl.KeyboardKey.space)) {
-				state = .main;
+            .menu => if (rl.isKeyPressed(rl.KeyboardKey.space)) {
+                state = .main;
 
-				score = 0;
+                score = 0;
 
-				player.x = screen_width / 2 - player_width / 2;
-				player.y = screen_height - 60;
+                player.x = screen_width / 2 - player_width / 2;
+                player.y = screen_height - 60;
 
-				shields.len = shield_cap;
-				shields_health.len = shield_cap;
-				enemies.len = enemy_cap;
+                shields.len = shield_cap;
+                shields_health.len = shield_cap;
+                enemies.len = enemy_cap;
 
-				player_bullets.len = 0;
-				enemy_bullets.len = 0;
+                player_bullets.len = 0;
+                enemy_bullets.len = 0;
 
-				for (shields, 0..) |*shield, i| {
-					shield.x = @floatFromInt(shield_offset_x + (i * shield_spacing_x));
-					shield.y = 450;
+                for (shields, 0..) |*shield, i| {
+                    shield.x = @floatFromInt(shield_offset_x + (i * shield_spacing_x));
+                    shield.y = 450;
 
-					shields_health[i] = 10;
-				}
+                    shields_health[i] = 10;
+                }
 
-				for (0..enemy_cap_y) |y| {
-					for (0..enemy_cap_x) |x| {
-						const enemy = &enemies[(y * enemy_cap_x) + x];
+                for (0..enemy_cap_y) |y| {
+                    for (0..enemy_cap_x) |x| {
+                        const enemy = &enemies[(y * enemy_cap_x) + x];
 
-						enemy.x = @floatFromInt(enemy_offset_x + (x * enemy_spacing_x));
-						enemy.y = @floatFromInt(enemy_offset_y + (y * enemy_spacing_y));
-					}
-				}
+                        enemy.x = @floatFromInt(enemy_offset_x + (x * enemy_spacing_x));
+                        enemy.y = @floatFromInt(enemy_offset_y + (y * enemy_spacing_y));
+                    }
+                }
 
-				enemy_shoot_timer = 0;
-				enemy_move_timer = 0;
-				enemy_move_dir = 1;
-			},
+                enemy_shoot_timer = 0;
+                enemy_move_timer = 0;
+                enemy_move_dir = 1;
+            },
             .main => {
                 const dt = rl.getFrameTime();
 
@@ -183,7 +183,7 @@ pub fn main() void {
                                 j -%= 1;
                             }
 
-							break;
+                            break;
                         }
                     } else if (bullet.y < 0) {
                         sliceRemoveSB(rl.Vector2, &player_bullets, i);
@@ -214,10 +214,10 @@ pub fn main() void {
                             sliceRemoveSB(rl.Vector2, &enemies, j);
                             j -%= 1;
 
-							score += 10;
+                            score += 10;
 
-							if (enemies.len == 0) state = .game_over;
-							break;
+                            if (enemies.len == 0) state = .game_over;
+                            break;
                         }
                     }
                 }
@@ -266,19 +266,19 @@ pub fn main() void {
                                     .height = shield_height,
                                 },
                             )) {
-								sliceRemoveSB(rl.Vector2, &enemy_bullets, i);
-								i -%= 1;
+                                sliceRemoveSB(rl.Vector2, &enemy_bullets, i);
+                                i -%= 1;
 
-								shields_health[j] -= 1;
+                                shields_health[j] -= 1;
 
-								if (shields_health[j] == 0) {
-									sliceRemoveSB(rl.Vector2, &shields, j);
-									sliceRemoveSB(u8, &shields_health, j);
-									j -%= 1;
-								}
+                                if (shields_health[j] == 0) {
+                                    sliceRemoveSB(rl.Vector2, &shields, j);
+                                    sliceRemoveSB(u8, &shields_health, j);
+                                    j -%= 1;
+                                }
 
-								break;
-							} else if (rl.checkCollisionRecs(
+                                break;
+                            } else if (rl.checkCollisionRecs(
                                 .{
                                     .x = bullet.x,
                                     .y = bullet.y,
@@ -292,10 +292,10 @@ pub fn main() void {
                                     .height = player_height,
                                 },
                             )) {
-								state = .game_over;
+                                state = .game_over;
 
-								break;
-							}
+                                break;
+                            }
                         }
                     }
                 }
@@ -326,77 +326,77 @@ pub fn main() void {
                     }
                 }
             },
-			.game_over => {
-				if (rl.isKeyPressed(rl.KeyboardKey.space)) state = .menu;
-			},
+            .game_over => {
+                if (rl.isKeyPressed(rl.KeyboardKey.space)) state = .menu;
+            },
         }
 
         rl.beginDrawing();
-		switch (state) {
-			.menu => {
-				rl.clearBackground(rl.Color.black);
+        switch (state) {
+            .menu => {
+                rl.clearBackground(rl.Color.black);
 
-				rl.drawText("ZIG INVADERS", 213, 220, 50, rl.Color.blue);
-				rl.drawText("A minimal clone of space invaders written in zig", 161, 290, 20, rl.Color.white);
-				rl.drawText("and no. no one is invading zig", 327, 330, 10, rl.Color.dark_gray);
-				rl.drawText("Press SPACE to play or ESC to quit", 212, 360, 20, rl.Color.green);
-			},
-			.main => {
-				rl.clearBackground(rl.Color.black);
+                rl.drawText("ZIG INVADERS", 213, 220, 50, rl.Color.blue);
+                rl.drawText("A minimal clone of space invaders written in zig", 161, 290, 20, rl.Color.white);
+                rl.drawText("and no. no one is invading zig", 327, 330, 10, rl.Color.dark_gray);
+                rl.drawText("Press SPACE to play or ESC to quit", 212, 360, 20, rl.Color.green);
+            },
+            .main => {
+                rl.clearBackground(rl.Color.black);
 
-				for (player_bullets) |bullet| {
-					rl.drawRectangleV(bullet, .{
-						.x = bullet_width,
-						.y = bullet_height,
-					}, rl.Color.red);
-				}
+                for (player_bullets) |bullet| {
+                    rl.drawRectangleV(bullet, .{
+                        .x = bullet_width,
+                        .y = bullet_height,
+                    }, rl.Color.red);
+                }
 
-				for (enemy_bullets) |bullet| {
-					rl.drawRectangleV(bullet, .{
-						.x = bullet_width,
-						.y = bullet_height,
-					}, rl.Color.yellow);
-				}
+                for (enemy_bullets) |bullet| {
+                    rl.drawRectangleV(bullet, .{
+                        .x = bullet_width,
+                        .y = bullet_height,
+                    }, rl.Color.yellow);
+                }
 
-				for (enemies) |enemy| {
-					rl.drawRectangleV(enemy, .{
-						.x = enemy_width,
-						.y = enemy_height,
-					}, rl.Color.green);
-				}
+                for (enemies) |enemy| {
+                    rl.drawRectangleV(enemy, .{
+                        .x = enemy_width,
+                        .y = enemy_height,
+                    }, rl.Color.green);
+                }
 
-				for (shields, 0..) |shield, i| {
-					rl.drawRectangleV(shield, .{
-						.x = shield_width,
-						.y = shield_height,
-					}, .{
-						.r = 0,
-						.g = 255,
-						.b = 255,
-						.a = shields_health[i] * 25,
-					});
-				}
+                for (shields, 0..) |shield, i| {
+                    rl.drawRectangleV(shield, .{
+                        .x = shield_width,
+                        .y = shield_height,
+                    }, .{
+                        .r = 0,
+                        .g = 255,
+                        .b = 255,
+                        .a = shields_health[i] * 25,
+                    });
+                }
 
-				rl.drawRectangleV(player.*, .{
-					.x = player_width,
-					.y = player_height,
-				}, rl.Color.blue);
+                rl.drawRectangleV(player.*, .{
+                    .x = player_width,
+                    .y = player_height,
+                }, rl.Color.blue);
 
-				rl.drawText(rl.textFormat("score: %hu", .{ score }), 4, 4, 20, rl.Color.white);
-			},
-			.game_over => {
-				rl.clearBackground(rl.Color.black);
+                rl.drawText(rl.textFormat("score: %hu", .{score}), 4, 4, 20, rl.Color.white);
+            },
+            .game_over => {
+                rl.clearBackground(rl.Color.black);
 
-				if (enemies.len == 0) {
-					rl.drawText("YOU WON!", 320, 250, 40, rl.Color.gold);
-				} else {
-					rl.drawText("GAME OVER", 270, 250, 40, rl.Color.red);
-				}
+                if (enemies.len == 0) {
+                    rl.drawText("YOU WON!", 320, 250, 40, rl.Color.gold);
+                } else {
+                    rl.drawText("GAME OVER", 270, 250, 40, rl.Color.red);
+                }
 
-				rl.drawText(rl.textFormat("Final Score %hu", .{ score }), 285, 310, 30, rl.Color.white);
-				rl.drawText("Press SPACE to play again or ESC to quit", 180, 360, 20, rl.Color.green);
-			},
-		}
+                rl.drawText(rl.textFormat("Final Score %hu", .{score}), 285, 310, 30, rl.Color.white);
+                rl.drawText("Press SPACE to play again or ESC to quit", 180, 360, 20, rl.Color.green);
+            },
+        }
         rl.endDrawing();
     }
 }
